@@ -5,8 +5,16 @@ module.exports = async (req, res) => {
     const url = new URL(req.url, 'https://hd-portfolio-hd.vercel.app');
     if (!url.pathname.startsWith('/api/')) return res.status(404).json({ error: 'Route introuvable.' });
     const route = url.pathname.slice(5);
+    const requestOrigin = req.headers.origin || '';
+    let originHost = '';
+    try { originHost = new URL(requestOrigin).hostname; } catch (_) {}
+    const trustedOrigin = originHost === 'hd-portfolio-hd.vercel.app'
+      || originHost === 'hd-oradi006s-projects.vercel.app'
+      || originHost === 'hd-git-main-oradi006s-projects.vercel.app'
+      || /^hd-[a-z0-9]+-oradi006s-projects\\.vercel\\.app$/.test(originHost);
+    if (!['GET','HEAD','OPTIONS'].includes(req.method) && !trustedOrigin) return res.status(403).json({ error: 'Origine de requête non autorisée.' });
     if (!route || route.includes('..')) return res.status(404).json({ error: 'Route introuvable.' });
-    const headers = { apikey: PUBLISHABLE_KEY, origin: 'https://hd-portfolio-hd.vercel.app',
+    const headers = { apikey: PUBLISHABLE_KEY, origin: requestOrigin || 'https://hd-portfolio-hd.vercel.app',
       'x-forwarded-for': req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'unknown' };
     if (req.headers.cookie) headers.cookie = req.headers.cookie;
     if (req.headers.authorization) headers.authorization = req.headers.authorization;
