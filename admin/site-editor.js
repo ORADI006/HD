@@ -1,9 +1,15 @@
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.4/+esm';
-
-const SUPABASE_URL = 'https://cxwlfplkimnqlzmdsajj.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_ISAB6iARgJB_F0n9kr4l-A_4NLPH4_n';
 const CMS_KEY = 'site.builder.v1';
-const client = createClient(SUPABASE_URL, SUPABASE_KEY);
+async function api(path, options = {}) {
+  const response = await fetch(path, {
+    method: options.method || 'GET',
+    credentials: 'same-origin',
+    headers: options.body ? { 'Content-Type': 'application/json' } : {},
+    body: options.body ? JSON.stringify(options.body) : undefined
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || 'Erreur CMS.');
+  return data;
+}
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -174,9 +180,9 @@ export function initSiteEditor({ toast, log, user }) {
   async function load() {
     root.innerHTML = '<p class="hint">Analyse de la structure du portfolio…</p>';
     scan = await scanPublicPage();
-    const result = await client.from('hadassa_site_content').select('*').eq('content_key', CMS_KEY).maybeSingle();
-    if (result.error) throw result.error;
-    state = result.data?.content ? { ...cloneDefaults(scan), ...result.data.content } : cloneDefaults(scan);
+    const result = await api('/api/content?key=' + encodeURIComponent(CMS_KEY));
+    const record = result.content?.[0];
+    state = record?.content ? { ...cloneDefaults(scan), ...record.content } : cloneDefaults(scan);
     renderEditor(root, state, scan);
   }
 
@@ -193,10 +199,9 @@ export function initSiteEditor({ toast, log, user }) {
       category: 'site_builder',
       content: state,
       updated_at: new Date().toISOString(),
-      updated_by: user?.id || null
+      updated_by: null
     };
-    const result = await client.from('hadassa_site_content').upsert(payload, { onConflict: 'content_key' });
-    if (result.error) throw result.error;
+    await api('/api/content', { method: 'POST', body: payload });
     await log('save_site_builder', 'hadassa_site_content', CMS_KEY, {
       text_fields: state.fields.length,
       images: state.images.length,
