@@ -13,9 +13,13 @@ module.exports = async (req, res) => {
     if (req.headers['content-type']) headers['content-type'] = req.headers['content-type'];
     let body;
     if (!['GET','HEAD'].includes(req.method)) {
-      const chunks=[]; let size=0;
-      for await (const chunk of req) { size+=chunk.length; if(size>2*1024*1024) return res.status(413).json({error:'Requête trop volumineuse.'}); chunks.push(chunk); }
-      body=Buffer.concat(chunks);
+      if (req.body !== undefined && req.body !== null) {
+        body = Buffer.isBuffer(req.body) ? req.body : Buffer.from(typeof req.body === 'string' ? req.body : JSON.stringify(req.body));
+      } else {
+        const chunks=[]; let size=0;
+        for await (const chunk of req) { size+=chunk.length; if(size>2*1024*1024) return res.status(413).json({error:'Requête trop volumineuse.'}); chunks.push(chunk); }
+        body=Buffer.concat(chunks);
+      }
     }
     const upstream=await fetch(SUPABASE_URL+'/functions/v1/hadassa-admin/'+route+url.search,{method:req.method,headers,body,redirect:'manual'});
     res.statusCode=upstream.status;
